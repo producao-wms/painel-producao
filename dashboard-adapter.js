@@ -10,6 +10,9 @@
   const usuarios = informacoes.usuarios || [];
   const lojas = informacoes.lojas || [];
   const parametrosUrl = new URLSearchParams(window.location.search);
+  const pessoas = new Map(
+    usuarios.map((item) => [codigo(item.usuario), item])
+  );
 
   function normalizarTurno(valor) {
     return String(valor || "")
@@ -43,6 +46,11 @@
     const segundos = Number(partes[3]);
     if (horas > 23 || minutos > 59 || segundos > 59) return null;
     return horas * 3600 + minutos * 60 + segundos;
+  }
+
+  function usuarioCadastrado(usuario) {
+    const chave = codigo(usuario);
+    return Boolean(chave) && pessoas.has(chave);
   }
 
   const empilhadoresOriginais = source.empilhadores || {};
@@ -89,19 +97,28 @@
       : registro.data === dataSelecionada;
   }
 
-  const separadoresOriginais = (source.separadores || []).filter(registroNoDiaOuTurnoNoturno);
-  const movimentos = (empilhadoresOriginais.movimentacoes || []).filter(registroNoDiaOuTurnoNoturno);
-  const extracoes = (empilhadoresOriginais.extracoes || []).filter(registroNoDiaOuTurnoNoturno);
-  const puxadoresOriginais = (source.puxadores || []).filter(registroNoDiaOuTurnoNoturno);
-  const crossdockingOriginais = (source.crossdocking || []).filter(registroNoDiaOuTurnoNoturno);
-  const reabastecimentoOriginais = (source.reabastecimento || []).filter(registroNoDiaOuTurnoNoturno);
+  const separadoresOriginais = (source.separadores || [])
+    .filter(registroNoDiaOuTurnoNoturno)
+    .filter((item) => usuarioCadastrado(item.usuario));
+  const movimentos = (empilhadoresOriginais.movimentacoes || [])
+    .filter(registroNoDiaOuTurnoNoturno)
+    .filter((item) => usuarioCadastrado(item.usuario));
+  const extracoes = (empilhadoresOriginais.extracoes || [])
+    .filter(registroNoDiaOuTurnoNoturno)
+    .filter((item) => usuarioCadastrado(item.usuario));
+  const puxadoresOriginais = (source.puxadores || [])
+    .filter(registroNoDiaOuTurnoNoturno)
+    .filter((item) => usuarioCadastrado(item.usuario));
+  const crossdockingOriginais = (source.crossdocking || [])
+    .filter(registroNoDiaOuTurnoNoturno)
+    .filter((item) => usuarioCadastrado(item.usuario));
+  const reabastecimentoOriginais = (source.reabastecimento || [])
+    .filter(registroNoDiaOuTurnoNoturno)
+    .filter((item) => usuarioCadastrado(item.usuario));
 
   window.dataOperacaoSelecionada = dataSelecionada;
   window.filtroTurnoSelecionado = turnoSelecionado;
   const informacoesDisponiveis = usuarios.length > 0;
-  const pessoas = new Map(
-    usuarios.map((item) => [codigo(item.usuario), item])
-  );
   const lojasPorCodigo = new Map(
     lojas.map((item) => [codigo(item.loja), item])
   );
@@ -352,6 +369,7 @@
   const timelineEventos = Array.isArray(source.hrParada)
     ? source.hrParada
       .filter(registroNoDiaOuTurnoNoturno)
+      .filter((item) => usuarioCadastrado(item.usuario))
       .map((item) => {
         const cadastro = perfil(item.usuario);
         return {
@@ -387,7 +405,9 @@
     zeradosDetalhados: zeradosDetalhados,
     crossdocking: crossdocking,
     histProducao: Array.isArray(source.historico) && source.historico.length > 0
-      ? source.historico.map((item) => {
+      ? source.historico
+        .filter((item) => usuarioCadastrado(item.usuario))
+        .map((item) => {
         const cadastro = perfil(item.usuario);
         const data = item.data || "";
         return Object.assign({}, item, {
@@ -396,7 +416,7 @@
           data_operacao: item.data_operacao || dataPt(data),
           semana_operacional: item.semana_operacional || semanaIso(data)
         });
-      })
+        })
       : Array.from(historico.values()),
     feriados: [],
     ultimaAtualizacao: String(source.geradoEm || ""),
